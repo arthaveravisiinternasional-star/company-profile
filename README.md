@@ -88,6 +88,16 @@ Rencana yang dipilih untuk kebutuhan company profile saat ini adalah **Cloudflar
 
 Baca [rencana deployment Cloudflare](docs/cloudflare-deployment-plan.md) sebelum menerapkan perubahan. Dokumen tersebut membedakan pekerjaan yang sudah selesai dan langkah yang masih harus dijalankan.
 
+### Jika memakai setup otomatis Workers
+
+Form dengan `Deploy command` merupakan jalur Workers. Cloudflare dapat menjalankan migrasi OpenNext otomatis pada jalur ini; konfigurasi Workers/OpenNext belum disimpan dalam repository ini.
+
+Jika migrasi gagal dengan `ERR_PNPM_IGNORED_BUILDS` saat menambahkan Wrangler, gunakan commit terbaru yang memuat izin `esbuild` dan `workerd` di `pnpm-workspace.yaml`. Instalasi terpisah dengan Wrangler 4.151.3 mereproduksi error pada `esbuild@0.28.2` dan `workerd@1.20261019.1`. Izin tersebut hanya memperbaiki tahap instalasi, bukan membuktikan kompatibilitas OpenNext atau keberhasilan deployment. Peringatan deprecated ESLint bukan penyebab error ini.
+
+Jalankan ulang build dari commit terbaru. Jika migrasi berikutnya menolak paket lain, tinjau nama dan skrip paket pada log lengkap sebelum menambahkan izin. Jangan mematikan pemeriksaan semua dependency untuk melewati error ini.
+
+Referensi: [kebijakan build dependency pnpm](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/settings/build.md) dan [setup OpenNext di Cloudflare](https://opennext.js.org/cloudflare/get-started).
+
 ## Verifikasi yang sudah dilakukan
 
 - Build produksi, pemeriksaan TypeScript, dan ESLint lolos.
