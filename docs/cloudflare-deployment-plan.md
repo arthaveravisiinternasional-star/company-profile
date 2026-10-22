@@ -1,118 +1,84 @@
-# Rencana deployment Cloudflare
+# Deployment Cloudflare Workers
 
-Tanggal: 22 Oktober 2026. Status: rencana saja; belum mengubah konfigurasi runtime, membuat proyek Cloudflare, menghubungkan domain, atau menjalankan deployment.
+Diperbarui: 23 Oktober 2026. Jalur aktif sekarang Workers dengan OpenNext, mengikuti setup Cloudflare yang digunakan. Rencana awal Pages static export digantikan oleh konfigurasi ini. URL produksi dan custom domain belum diverifikasi.
 
-## Keputusan
+## Konfigurasi repository
 
-Gunakan **Cloudflare Pages dengan Next.js static export** untuk company profile saat ini.
+- `@opennextjs/cloudflare` 1.20.13 dan Wrangler 4.151.3 dikunci di package.json dan pnpm-lock.yaml.
+- `wrangler.jsonc` menunjuk `.open-next/worker.js`, aset `.open-next/assets`, dan Worker bernama `company-profile`.
+- `open-next.config.ts` memakai read-only Static Assets incremental cache dan cache interception untuk konten prerender yang tidak direvalidasi saat request.
+- Cache Components dan Partial Prefetching dinonaktifkan karena situs ini tidak memerlukan PPR; cache interception OpenNext tidak mendukung PPR.
+- `images.unoptimized: true` menyajikan gambar lokal langsung tanpa binding Cloudflare Images. Ukuran transfer gambar asli perlu diperhatikan saat audit performa berikutnya.
+- Tidak ada resource R2, D1, Durable Objects, secret aplikasi, atau domain yang dibuat oleh perubahan ini.
+- Output `.open-next` dan state `.wrangler` diabaikan Git serta ESLint. Immutable Next.js assets memakai public/_headers.
 
-Aplikasi hanya berisi konten perusahaan, ilustrasi produk, FAQ, dan animasi klien. Tidak ada Server Actions, autentikasi, API aplikasi, atau akses database saat request. Karena itu hasil HTML/CSS/JS statis cukup untuk kebutuhan sekarang. Ini merupakan keputusan berdasarkan kondisi kode, bukan klaim bahwa semua aplikasi Next.js dapat diekspor statis.
+## Mengapa migrasi otomatis gagal
 
-Cloudflare mendokumentasikan jalur static export di Pages. Untuk aplikasi Next.js di Workers, rekomendasi Cloudflare saat ini adalah vinext; dokumentasinya menyebut status beta dan pemeriksaan kompatibilitas. Migrasi framework tidak diperlukan untuk rencana website statis ini. Jika kebutuhan backend muncul, evaluasi Workers secara terpisah.
+Instalasi Wrangler di root repository sebelumnya diperbaiki dengan izin `esbuild` dan `workerd` pada `pnpm-workspace.yaml`. Log berikutnya menunjukkan OpenNext diinstal melalui cache `pnpm dlx` yang terpisah, sehingga izin repository tidak mencakup proses tersebut.
 
-## Kondisi yang sudah tersedia
+Solusinya adalah menyimpan dependency dan konfigurasi OpenNext terlebih dahulu, lalu memakai perintah lokal. Tidak perlu menjalankan `@opennextjs/cloudflare migrate` pada setiap deployment. Pemeriksaan dependency pnpm tetap aktif.
 
-- Source Next.js, React, Tailwind, TypeScript, dan GSAP.
-- pnpm-lock.yaml dan packageManager pnpm@12.4.2.
-- Build Next.js biasa, lint, serta pemeriksaan responsif sudah lolos.
-- Repositori tujuan: https://github.com/arthaveravisiinternasional-star/company-profile
-- Konten dan aset tersimpan di repository, tanpa ketergantungan file lokal di luar proyek untuk build.
+## Verifikasi sebelum deploy
 
-Build statis yang sukses, proyek Pages, koneksi GitHub–Cloudflare, URL produksi, dan custom domain **belum tersedia**.
-
-## Tahap 1 — Siapkan static export dalam perubahan terpisah
-
-1. Buat branch persiapan deployment dari main.
-2. Sesuaikan next.config.ts:
-   - Tambahkan output: "export".
-   - Hapus konfigurasi cacheComponents: true dan partialPrefetching: true dari jalur static export; pertahankan aturan Tailwind/Turbopack yang dibutuhkan.
-   - Gunakan images.unoptimized: true sebagai jalur awal yang tidak membutuhkan server image optimizer. Alternatifnya adalah custom loader yang benar-benar disiapkan.
-3. Optimalkan file hero/logo sebelum produksi jika image optimization runtime dimatikan. Tetapkan dimensi dan preload hero yang sudah ada; periksa ukuran transfer nyata.
-4. Jangan menambahkan adapter SSR atau endpoint API untuk website statis ini.
-5. Tambahkan skrip preview statis hanya jika dibutuhkan. Setelah output export aktif, gunakan server statis untuk out; jangan menganggap pnpm start sebagai preview static export.
-6. Perbarui README sesuai konfigurasi yang benar-benar diterapkan.
-
-next/image dengan loader default memerlukan layanan optimasi saat request; itu tidak ikut di folder ekspor. Mengaktifkan output export saja belum cukup.
-
-## Tahap 2 — Verifikasi artefak
-
-Jalankan pada lingkungan bersih dengan versi Node/pnpm yang sama:
+Jalankan pada Linux/WSL atau CI Linux, dengan Node 24.15.0 dan pnpm 12.4.2:
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm lint
-pnpm build
+pnpm run build:cloudflare
+pnpm exec wrangler deploy --dry-run
 ```
 
-Syarat lulus:
+Dry run tidak menerbitkan Worker. Periksa keberadaan `.open-next/worker.js`, aset halaman, font, logo, dan hero. Periksa ukuran gzip Worker terhadap batas plan akun sebelum menerbitkannya.
 
-- Folder out berisi index.html, 404.html, aset _next, font, logo, dan gambar yang diperlukan.
-- Tidak ada request ke endpoint optimasi /_next/image yang tidak tersedia di static hosting.
-- Halaman bisa dibuka melalui server statis, bukan hanya next dev.
-- Hero, logo, FAQ, navigasi anchor, metadata, dan ikon termuat.
-- Viewport 320–430px, tablet, desktop, serta landscape tidak overflow.
-- Reduced motion berfungsi dan konten tetap terlihat jika JavaScript gagal/dimatikan.
-- Lakukan audit Lighthouse dan periksa gambar hero, LCP, CLS, serta navigasi keyboard; tetapkan perbaikan berdasarkan hasil nyata.
+Preview lokal memakai `pnpm preview`. Periksa halaman utama, HTTP 404, aset, FAQ, navigasi anchor, serta viewport HP. OpenNext mendokumentasikan keterbatasan dukungan Windows; pada pemeriksaan awal Windows, Next.js build dan TypeScript lolos tetapi tahap penyalinan symbolic link OpenNext gagal dengan EPERM. Gunakan Linux/WSL untuk bundling.
 
-Jangan menghubungkan branch produksi sebelum artefak statis ini lolos.
+## Hasil verifikasi lokal, 23 Oktober 2026
 
-## Tahap 3 — Hubungkan GitHub dan Cloudflare Pages
+- `pnpm lint` dan `pnpm install --frozen-lockfile` pada workspace Windows lolos.
+- Instalasi terkunci pada salinan bersih Ubuntu 22.04/WSL dengan Node 24.15.0 dan pnpm 12.4.2 lolos, termasuk skrip esbuild/workerd.
+- `pnpm run build:cloudflare` pada Linux lolos: Next.js, TypeScript, prerender, dan bundling OpenNext selesai.
+- `pnpm exec wrangler deploy --dry-run` lolos, dengan Worker gzip 912.46 KiB. Tidak ada Worker yang diterbitkan oleh dry run.
+- Preview OpenNext lokal berhasil mengisi cache Static Assets. Pemeriksaan HTTP berbasis assertion lolos untuk halaman utama 200, halaman hilang 404, konten perusahaan/Pondavo/FAQ, 10 aset font/CSS/JavaScript dengan header immutable, logo, dan hero.
+- HTML tidak mengirim request ke `/_next/image`. Server preview dihentikan setelah pemeriksaan.
+- Pemeriksaan kali ini mencakup build dan HTTP runtime lokal; URL produksi dan interaksi browser pada domain produksi belum diverifikasi.
 
-Akses yang diperlukan: akun Cloudflare dengan izin membuat Pages project, akses repository GitHub ini, dan akses pengelolaan domain jika memakai custom domain.
+## Pengaturan Cloudflare Workers Builds
 
-Buat Pages project dari Git repository dan gunakan pengaturan berikut setelah tahap 1–2 selesai:
-
-| Pengaturan | Nilai rencana |
+| Pengaturan | Nilai |
 | --- | --- |
 | Repository | arthaveravisiinternasional-star/company-profile |
 | Production branch | main |
+| Project / Worker name | company-profile |
 | Root directory | Root repository |
-| Framework preset | Next.js (Static HTML Export) |
-| Build command | pnpm install --frozen-lockfile && pnpm build |
-| Build output | out |
+| Build command | pnpm run build:cloudflare |
+| Deploy command | pnpm run deploy |
+| Non-production / Preview command | pnpm run upload |
 | NODE_VERSION | 24.15.0 |
 | PNPM_VERSION | 12.4.2 |
-| SKIP_DEPENDENCY_INSTALL | 1 |
 
-SKIP_DEPENDENCY_INSTALL=1 membuat proses instalasi pada build command di atas menjadi satu-satunya instalasi. Pin versi yang sudah diuji; periksa kembali ketersediaannya ketika setup dilakukan. Font Google perlu dapat diunduh pada build pertama.
+Biarkan instalasi dependency bawaan Workers Builds aktif. Commit lockfile dan pnpm-workspace.yaml ikut digunakan. Jangan memakai preset Pages atau output folder `out` untuk konfigurasi Workers ini.
 
-Batasi akses GitHub integration ke repository yang dibutuhkan. Untuk konfigurasi website saat ini tidak ada secret aplikasi yang perlu diisi. Jika nantinya perlu secret, gunakan fasilitas Cloudflare dan jangan commit nilainya.
+Perintah deploy dan upload mengandalkan build command yang sudah menghasilkan artefak pada job yang sama. `pnpm run upload` menggunakan OpenNext upload / Wrangler versions upload untuk membuat versi tanpa mempromosikannya ke produksi. Aktifkan Version Preview URLs jika membutuhkan URL preview versi.
 
-Simpan nilai nonrahasia yang disepakati dalam konfigurasi deployment yang dapat direview. Account/project ID dan domain baru diisi setelah tersedia; jangan mengarang nilainya.
+Jika nama Worker di dashboard berbeda, sesuaikan `name` dan service `WORKER_SELF_REFERENCE` di wrangler.jsonc bersamaan sebelum deploy.
 
-## Tahap 4 — Preview dan produksi
+## Produksi dan domain
 
-1. Deploy branch persiapan sebagai preview terlebih dahulu.
-2. Verifikasi URL preview Pages, status HTTP halaman utama/404, semua aset, metadata, dan interaksi.
-3. Uji Chrome Android dan Safari iOS pada perangkat fisik, selain simulasi viewport.
-4. Tinjau URL preview sebelum merge ke main. Merge/push main akan memicu deploy produksi jika Git integration sudah aktif.
-5. Setelah produksi sukses, catat URL aktual dan commit SHA pada dokumentasi. Jangan menulis URL tebakan sebagai situs aktif.
-
-Nama subdomain Pages bergantung pada project yang tersedia. Domain perusahaan belum diberikan dan tidak diasumsikan.
-
-## Tahap 5 — Domain dan operasional
-
-- Tambahkan custom domain dari pengaturan Pages setelah domain dikonfirmasi.
-- Ikuti record DNS yang diminta Cloudflare, tunggu sertifikat aktif, lalu periksa HTTPS.
-- Tentukan domain kanonis serta perilaku www/apex; tambahkan metadataBase/canonical menggunakan domain final.
-- Verifikasi redirect hanya setelah target domain dan sertifikat bekerja.
-- Aktifkan pemantauan ketersediaan sederhana dan tinjau kegagalan build.
-- Gunakan PR/preview untuk perubahan berikutnya; main tetap branch produksi.
+1. Push commit terbaru dan pastikan pengaturan Build/Deploy di atas dipakai.
+2. Tinjau build dan versi preview jika tersedia sebelum promosi produksi.
+3. Setelah deployment sukses, buka URL aktual dari dashboard dan periksa halaman, font, gambar, FAQ, serta navigasi HP.
+4. Catat URL dan SHA commit yang benar-benar terdeploy. Jangan menebak URL aktif.
+5. Tambahkan custom domain setelah nama domain diberikan dan DNS/sertifikat tersedia. Sesuaikan metadataBase/canonical dengan domain final.
 
 ## Rollback
 
-Jika deployment baru bermasalah, rollback ke deployment produksi sebelumnya yang sukses melalui Cloudflare Pages. Setelah itu verifikasi halaman utama, logo/gambar, FAQ, dan domain.
-
-Selaraskan source melalui commit revert pada perubahan yang bermasalah lalu deploy ulang. Jangan force push untuk rollback. Pada deployment pertama belum ada versi sebelumnya; hentikan promosi atau perbaiki di preview sampai ada baseline produksi yang terverifikasi.
-
-## Batas pekerjaan saat ini
-
-README dan rencana ini dipersiapkan untuk dipush ke GitHub. Tidak ada akun Cloudflare yang diakses, biaya/plan yang diubah, domain yang diarahkan, maupun produksi yang diterbitkan pada tahap perencanaan.
+Gunakan deployment Worker sebelumnya yang sukses melalui dashboard Workers. Verifikasi halaman utama, aset, FAQ, dan HTTPS. Selaraskan source dengan commit revert lalu deploy ulang; jangan force push. Pada deployment pertama belum ada baseline sukses untuk rollback.
 
 ## Referensi resmi
 
-- [Static Next.js di Cloudflare Pages](https://developers.cloudflare.com/pages/framework-guides/nextjs/deploy-a-static-nextjs-site/)
-- [Versi Node/pnpm dan pengaturan instalasi build](https://developers.cloudflare.com/pages/configuration/build-image/)
-- [Static exports Next.js](https://nextjs.org/docs/app/guides/static-exports)
-- [Next.js pada Workers](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)
-- [Rollback Pages](https://developers.cloudflare.com/pages/configuration/rollbacks/)
+- [Setup OpenNext](https://opennext.js.org/cloudflare/get-started)
+- [Cache Static Assets untuk situs SSG](https://opennext.js.org/cloudflare/caching)
+- [Dukungan Next.js dan Windows](https://opennext.js.org/cloudflare)
+- [OpenNext pada Cloudflare Workers](https://developers.cloudflare.com/workers/framework-guides/web-apps/opennext/)
+- [Build dependency pnpm](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/settings/build.md)

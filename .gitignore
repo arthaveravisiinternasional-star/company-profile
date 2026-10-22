@@ -45,4 +45,5 @@ next-env.d.ts
 
 # local Cloudflare state and secrets
 /.wrangler/
+/.open-next/
 .dev.vars*

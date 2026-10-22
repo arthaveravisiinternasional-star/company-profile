@@ -80,27 +80,42 @@ docs/                   Rencana deployment dan catatan verifikasi
 
 Konten utama tetap Server Components. FAQ menggunakan `details` sehingga berfungsi tanpa JavaScript tambahan. `ProductMotion` menangani scope, cleanup, ScrollTrigger, dan reduced motion untuk grafik saja.
 
-## Deployment Cloudflare
+## Deployment Cloudflare Workers
 
-**Status: rencana tersedia; belum deploy.** Konfigurasi saat ini memakai build Next.js biasa, belum static export Cloudflare Pages.
+Konfigurasi deployment sekarang memakai **Workers dengan OpenNext**, mengikuti jalur setup Cloudflare yang sedang digunakan. Dependency OpenNext dan Wrangler dikunci di repository; build tidak memerlukan migrasi otomatis atau instalasi melalui `pnpm dlx`.
 
-Rencana yang dipilih untuk kebutuhan company profile saat ini adalah **Cloudflare Pages dengan static export**. Tahap persiapan mencakup konfigurasi `output: "export"`, penyesuaian image loader, validasi folder `out`, Git integration, preview, domain, dan rollback.
+Pengaturan Workers Builds:
 
-Baca [rencana deployment Cloudflare](docs/cloudflare-deployment-plan.md) sebelum menerapkan perubahan. Dokumen tersebut membedakan pekerjaan yang sudah selesai dan langkah yang masih harus dijalankan.
+| Pengaturan | Nilai |
+| --- | --- |
+| Project / Worker name | company-profile |
+| Root directory | Root repository |
+| Build command | pnpm run build:cloudflare |
+| Deploy command | pnpm run deploy |
+| Non-production / Preview command | pnpm run upload |
+| Node.js | 24.15.0 |
+| pnpm | 12.4.2 |
 
-### Jika memakai setup otomatis Workers
+`build:cloudflare` menjalankan build Next.js lalu menghasilkan `.open-next/worker.js` beserta aset. `deploy` dan `upload` memerlukan artefak tersebut; keduanya tidak menjalankan build ulang. `upload` mengunggah versi tanpa mempromosikannya ke produksi. Aktifkan Version Preview URLs pada Worker jika ingin membuka URL versi tersebut.
 
-Form dengan `Deploy command` merupakan jalur Workers. Cloudflare dapat menjalankan migrasi OpenNext otomatis pada jalur ini; konfigurasi Workers/OpenNext belum disimpan dalam repository ini.
+Untuk preview lokal pada Linux/WSL:
 
-Jika migrasi gagal dengan `ERR_PNPM_IGNORED_BUILDS` saat menambahkan Wrangler, gunakan commit terbaru yang memuat izin `esbuild` dan `workerd` di `pnpm-workspace.yaml`. Instalasi terpisah dengan Wrangler 4.151.3 mereproduksi error pada `esbuild@0.28.2` dan `workerd@1.20261019.1`. Izin tersebut hanya memperbaiki tahap instalasi, bukan membuktikan kompatibilitas OpenNext atau keberhasilan deployment. Peringatan deprecated ESLint bukan penyebab error ini.
+```bash
+pnpm install --frozen-lockfile
+pnpm preview
+```
 
-Jalankan ulang build dari commit terbaru. Jika migrasi berikutnya menolak paket lain, tinjau nama dan skrip paket pada log lengkap sebelum menambahkan izin. Jangan mematikan pemeriksaan semua dependency untuk melewati error ini.
+Konfigurasi memakai cache hasil prerender dari Workers Static Assets. Konten berubah melalui build baru; runtime revalidation tidak diaktifkan. Tidak ada binding R2, D1, Durable Objects, atau Cloudflare Images yang diperlukan. Gambar lokal disajikan langsung dengan `images.unoptimized`; layanan optimasi gambar saat request tidak diperlukan.
 
-Referensi: [kebijakan build dependency pnpm](https://github.com/pnpm/pnpm/blob/main/pnpm/docs/settings/build.md) dan [setup OpenNext di Cloudflare](https://opennext.js.org/cloudflare/get-started).
+Error sebelumnya berasal dari instalasi OpenNext dalam cache `pnpm dlx`, yang terpisah dari izin `allowBuilds` repository. Jalur sekarang menggunakan dependency lokal dengan izin spesifik untuk `esbuild` dan `workerd`. Peringatan deprecated ESLint bukan penyebab kegagalan tersebut.
+
+Baca [panduan deployment Cloudflare](docs/cloudflare-deployment-plan.md) untuk verifikasi, batasan Windows, dan rollback. Status URL produksi belum diverifikasi.
 
 ## Verifikasi yang sudah dilakukan
 
 - Build produksi, pemeriksaan TypeScript, dan ESLint lolos.
+- Instalasi terkunci dan build OpenNext pada salinan bersih Ubuntu 22.04/WSL lolos.
+- Dry run Wrangler lolos; Worker gzip 912.46 KiB. Preview lokal mengembalikan HTTP 200 untuk halaman utama, 10 aset immutable, logo, dan hero; halaman hilang mengembalikan HTTP 404.
 - Viewport HP 320, 360, 375, 390, dan 430px serta landscape 844 × 390px diperiksa.
 - Tidak ditemukan scroll horizontal, teks terpotong, gambar rusak, atau target navigasi yang hilang.
 - Area interaksi utama minimal 44 × 44px; teks utama HP 16px.
