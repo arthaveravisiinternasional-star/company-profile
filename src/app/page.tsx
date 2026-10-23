@@ -1,5 +1,6 @@
 import Image from "next/image";
 import { ProductMotion } from "./product-motion";
+import { ProductVideo } from "./product-video";
 
 function Arrow({ diagonal = false }: { diagonal?: boolean }) {
   return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">{diagonal ? <path d="M6 18 18 6M6 6h12v12" /> : <path d="M4 12h15m-6-6 6 6-6 6" />}</svg>;
@@ -72,6 +73,7 @@ export default function Home() {
           <div className="product-copy"><div className="product-identity"><div className="product-wordmark"><PondavoMark />pondavo</div><span className="coming-soon"><span className="status-dot" />COMING SOON</span></div><h2 id="product-heading">Lebih kenal uangmu.<br />Lebih tenang<br />menjalani <span className="text-accent">harimu.</span></h2><p>Pondavo adalah aplikasi pencatatan keuangan yang sedang kami kembangkan. Berawal dari satu tujuan: membantu Anda memahami ke mana uang pergi, agar langkah berikutnya lebih terarah.</p><a className="button button-light" href="#kabar">Kabar pengembangan <Arrow diagonal /></a><span className="product-category">FINANCIAL TRACKING · OLEH ARTHAVERA</span></div>
           <ProductMotion><ProductIllustration /></ProductMotion>
         </div>
+        <ProductVideo />
       </section>
       <section className="shell updates section-space" id="kabar" aria-labelledby="updates-heading">
         <div className="updates-intro"><h2 id="updates-heading">Hal baik<br />sedang <span className="text-accent">disiapkan.</span></h2><p>Kami sedang membangun Pondavo dengan penuh perhatian. Kenali perjalanan awalnya di sini.</p><span className="development-status"><span className="status-dot" />Dalam pengembangan</span></div>

@@ -16,6 +16,7 @@ Identitas visual memakai monogram AVI, palet hitam–biru elektrik, serta tipogr
 - Showcase Pondavo dengan status pengembangan dan data contoh yang diberi label.
 - Layout responsif, navigasi anchor, dan FAQ native yang dapat dioperasikan dengan keyboard.
 - Animasi grafik GSAP sekali jalan; preferensi reduced motion perangkat dihormati.
+- Video sekilas Pondavo (23 detik, tanpa audio) di bawah kartu produk: berputar otomatis saat terlihat, berhenti saat keluar layar, punya tombol jeda/putar, dan menunggu tombol putar bila reduced motion aktif.
 - Metadata Open Graph, bahasa Indonesia, dan gambar melalui `next/image`.
 
 Pondavo belum diluncurkan. Tampilan produk merupakan ilustrasi konsep, bukan antarmuka final. Website belum memiliki akun, backend pencatatan keuangan, formulir waitlist, atau pengiriman email.
@@ -69,9 +70,11 @@ src/app/
   layout.tsx            Root layout, font, metadata, dan favicon
   globals.css           Tema, layout responsif, dan transisi FAQ
   product-motion.tsx    Batas Client Component untuk animasi GSAP
+  product-video.tsx     Client Component video Pondavo (putar saat terlihat, tombol jeda)
 public/
   brand/                Logo final PNG
   images/               Gambar hero hasil generasi
+  videos/               Video sekilas Pondavo (WebM, MP4) dan poster
   logo-coret-coret.jpeg  Referensi logo asli
 design-system/
   arthavera/MASTER.md    Arah dan token desain
@@ -79,6 +82,8 @@ docs/                   Rencana deployment dan catatan verifikasi
 ```
 
 Konten utama tetap Server Components. FAQ menggunakan `details` sehingga berfungsi tanpa JavaScript tambahan. `ProductMotion` menangani scope, cleanup, ScrollTrigger, dan reduced motion untuk grafik saja.
+
+Video Pondavo dirender dari proyek Remotion `walet-portfolio-video` (komposisi `ArthaveraPondavo`, `npm run render:arthavera` dan `render:arthavera:webm`), lalu trek audionya dibuang karena video selalu muted. Video memakai `preload="none"` sehingga hanya poster yang diunduh sampai section terlihat. Render WebM wajib memakai `--color-space=bt709`: WebM VP9 full range dari Remotion gagal didekode hardware Chrome (`PIPELINE_ERROR_DECODE`) dan berhenti di frame pertama.
 
 ## Deployment Cloudflare Workers
 
